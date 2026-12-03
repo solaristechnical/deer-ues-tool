@@ -2,6 +2,86 @@
 DROP TABLE IF EXISTS UEC;
 CREATE TABLE UEC AS
 
+WITH peak_results AS (
+  SELECT
+    simID,
+    PeakDemand_kW AS Value
+  FROM source.sim_deerpeak
+  WHERE Version = 'CZ2025'
+),
+
+normunits AS (
+  SELECT DISTINCT
+    simID,
+    NumUnits
+  FROM normunits_simdata
+),
+
+peak_results_metadata AS (
+  SELECT
+    metadata.simID,
+    metadata.BldgLoc,
+    metadata.BldgType,
+    metadata.BldgVint,
+    metadata.BldgHVAC,
+    metadata.Story,
+    metadata.TechID,
+    normunits.NumUnits,
+    peak_results.Value
+  FROM source.sim_metadata AS metadata
+
+  LEFT JOIN normunits
+    ON normunits.simID = metadata.simID
+
+  INNER JOIN peak_results
+    ON peak_results.simID = metadata.simID
+),
+
+peak_story AS (
+  -- SFm
+  SELECT
+    peak1.TechID,
+    peak1.BldgLoc,
+    peak1.BldgType,
+    peak1.BldgVint,
+    peak1.BldgHVAC,
+    0 AS Story,
+    (
+      (peak1.Value * (2 - numstor)) +
+      (peak2.Value * (numstor - 1))
+    ) / peak1.NumUnits AS Value
+  FROM peak_results_metadata AS peak1
+
+  JOIN peak_results_metadata AS peak2 ON
+    peak1.TechID   = peak2.TechID   AND
+    peak1.BldgLoc  = peak2.BldgLoc  AND
+    peak1.BldgType = peak2.BldgType AND
+    peak1.BldgVint = peak2.BldgVint AND
+    peak1.BldgHVAC = peak2.BldgHVAC
+
+  JOIN numstor ON
+    numstor.BldgType = peak1.BldgType AND
+    numstor.VintYear = peak1.BldgVint AND
+    numstor.BldgLoc  = peak1.BldgLoc
+
+  WHERE peak1.Story = 1
+    AND peak2.Story = 2
+
+  UNION
+
+  -- DMo and MFm
+  SELECT
+    peak.TechID,
+    peak.BldgLoc,
+    peak.BldgType,
+    peak.BldgVint,
+    peak.BldgHVAC,
+    peak.Story,
+    peak.Value / peak.NumUnits AS Value
+  FROM peak_results_metadata AS peak
+  WHERE peak.Story = 0
+)
+
 SELECT
   Permutations.OfferingID,
   Permutations.MAT,
@@ -12,92 +92,69 @@ SELECT
   Permutations.PreTechID,
   Permutations.StdTechID,
   Permutations.MeasTechID,
-  measkW.NormUnit AS "NormUnit",
-  measkW.NumUnits AS "NumUnits",
+  meas.NormUnit AS "NormUnit",
+  meas.NumUnits AS "NumUnits",
+  meas.VarName AS "VarName",
   prekW.Value     AS "PreUECkW",
-  prekWh.Value    AS "PreUECkWh",
-  pretherm.Value  AS "PreUECtherm",
+  pre.Value    AS "PreUEC",
   stdkW.Value     AS "StdUECkW",
-  stdkWh.Value    AS "StdUECkWh",
-  stdtherm.Value  AS "StdUECtherm",
+  std.Value    AS "StdUEC",
   measkW.Value    AS "MeasUECkW",
-  measkWh.Value   AS "MeasUECkWh",
-  meastherm.Value AS "MeasUECtherm"
+  meas.Value   AS "MeasUEC"
 
 FROM Permutations
 
-LEFT JOIN simdata_story prekW on 
-  prekW."TechID"   = Permutations."PreTechID" AND
-  prekW."BldgType" = Permutations."BldgType"  AND
-  prekW."BldgVint" = Permutations."BldgVint"  AND
-  prekW."BldgLoc"  = Permutations."BldgLoc"   AND
-  prekW."BldgHVAC" = Permutations."BldgHVAC"  AND
-  prekW."Value Name" LIKE 'Demand kW'
---  prekW."Value Name" LIKE 'Electricity Demand'
-LEFT JOIN simdata_story prekWh on 
-  prekWh."TechID"   = Permutations."PreTechID" AND
-  prekWh."BldgType" = Permutations."BldgType"  AND
-  prekWh."BldgVint" = Permutations."BldgVint"  AND
-  prekWh."BldgLoc"  = Permutations."BldgLoc"   AND
-  prekWh."BldgHVAC" = Permutations."BldgHVAC"  AND
-  prekWh."Value Name" LIKE 'HVAC kWh'
---  prekWh."Value Name" LIKE 'Electricity/%'
-LEFT JOIN simdata_story pretherm on 
-  pretherm."TechID"   = Permutations."PreTechID" AND
-  pretherm."BldgType" = Permutations."BldgType"  AND
-  pretherm."BldgVint" = Permutations."BldgVint"  AND
-  pretherm."BldgLoc"  = Permutations."BldgLoc"   AND
-  pretherm."BldgHVAC" = Permutations."BldgHVAC"  AND
-  pretherm."Value Name" LIKE 'HVAC therm'
---  pretherm."Value Name" LIKE 'Natural Gas/%'
-LEFT JOIN simdata_story stdkW on 
-  stdkW."TechID"   = Permutations."StdTechID" AND
-  stdkW."BldgType" = Permutations."BldgType"  AND
-  stdkW."BldgVint" = Permutations."BldgVint"  AND
-  stdkW."BldgLoc"  = Permutations."BldgLoc"   AND
-  stdkW."BldgHVAC" = Permutations."BldgHVAC"  AND
-  stdkW."Value Name" LIKE 'Demand kW'
---  stdkW."Value Name" LIKE 'Electricity Demand'
-LEFT JOIN simdata_story stdkWh on 
-  stdkWh."TechID"   = Permutations."StdTechID" AND
-  stdkWh."BldgType" = Permutations."BldgType"  AND
-  stdkWh."BldgVint" = Permutations."BldgVint"  AND
-  stdkWh."BldgLoc"  = Permutations."BldgLoc"   AND
-  stdkWh."BldgHVAC" = Permutations."BldgHVAC"  AND
-  stdkWh."Value Name" LIKE 'HVAC kWh'
---  stdkWh."Value Name" LIKE 'Electricity/%'
-LEFT JOIN simdata_story stdtherm on 
-  stdtherm."TechID"   = Permutations."StdTechID" AND
-  stdtherm."BldgType" = Permutations."BldgType"  AND
-  stdtherm."BldgVint" = Permutations."BldgVint"  AND
-  stdtherm."BldgLoc"  = Permutations."BldgLoc"   AND
-  stdtherm."BldgHVAC" = Permutations."BldgHVAC"  AND
-  stdtherm."Value Name" LIKE 'HVAC therm'
---  stdtherm."Value Name" LIKE 'Natural Gas/%'
- LEFT JOIN simdata_story measkW on 
-  measkW."TechID"   = Permutations."MeasTechID" AND
-  measkW."BldgType" = Permutations."BldgType"   AND
-  measkW."BldgVint" = Permutations."BldgVint"   AND
-  measkW."BldgLoc"  = Permutations."BldgLoc"    AND
-  measkW."BldgHVAC" = Permutations."BldgHVAC"   AND
-  measkW."Value Name" LIKE 'Demand kW'
---  measkW."Value Name" LIKE 'Electricity Demand'
-LEFT JOIN simdata_story measkWh on 
-  measkWh."TechID"   = Permutations."MeasTechID" AND
-  measkWh."BldgType" = Permutations."BldgType"   AND
-  measkWh."BldgVint" = Permutations."BldgVint"   AND
-  measkWh."BldgLoc"  = Permutations."BldgLoc"    AND
-  measkWh."BldgHVAC" = Permutations."BldgHVAC"   AND
-  measkWh."Value Name" LIKE 'HVAC kWh'
---  measkWh."Value Name" LIKE 'Electricity/%'
-LEFT JOIN simdata_story meastherm on 
-  meastherm."TechID"   = Permutations."MeasTechID" AND
-  meastherm."BldgType" = Permutations."BldgType"   AND
-  meastherm."BldgVint" = Permutations."BldgVint"   AND
-  meastherm."BldgLoc"  = Permutations."BldgLoc"    AND
-  meastherm."BldgHVAC" = Permutations."BldgHVAC"   AND
-  meastherm."Value Name" LIKE 'HVAC therm'
---  meastherm."Value Name" LIKE 'Natural Gas/%'
+-- pre-existing peak demand
+LEFT JOIN peak_story AS prekW ON
+  prekW.TechID   = Permutations.PreTechID AND
+  prekW.BldgType = Permutations.BldgType  AND
+  prekW.BldgVint = Permutations.BldgVint  AND
+  prekW.BldgLoc  = Permutations.BldgLoc   AND
+  prekW.BldgHVAC = Permutations.BldgHVAC  AND
+  prekW.Story    = Permutations.Story
+-- standard peak demand
+LEFT JOIN peak_story AS stdkW ON
+  stdkW.TechID   = Permutations.StdTechID AND
+  stdkW.BldgType = Permutations.BldgType  AND
+  stdkW.BldgVint = Permutations.BldgVint  AND
+  stdkW.BldgLoc  = Permutations.BldgLoc   AND
+  stdkW.BldgHVAC = Permutations.BldgHVAC  AND
+  stdkW.Story    = Permutations.Story
+-- standard annual results
+-- measure peak demand
+LEFT JOIN peak_story AS measkW ON
+  measkW.TechID   = Permutations.MeasTechID AND
+  measkW.BldgType = Permutations.BldgType   AND
+  measkW.BldgVint = Permutations.BldgVint   AND
+  measkW.BldgLoc  = Permutations.BldgLoc    AND
+  measkW.BldgHVAC = Permutations.BldgHVAC   AND
+  measkW.Story    = Permutations.Story
+-- measure annual results
+LEFT JOIN simdata_story AS meas ON
+  meas.TechID   = Permutations.MeasTechID AND
+  meas.BldgType = Permutations.BldgType   AND
+  meas.BldgVint = Permutations.BldgVint   AND
+  meas.BldgLoc  = Permutations.BldgLoc    AND
+  meas.BldgHVAC = Permutations.BldgHVAC   AND
+  meas.Story    = Permutations.Story
+-- pre-existing annual results
+LEFT JOIN simdata_story AS pre ON
+  pre.TechID    = Permutations.PreTechID AND
+  pre.BldgType  = Permutations.BldgType  AND
+  pre.BldgVint  = Permutations.BldgVint  AND
+  pre.BldgLoc   = Permutations.BldgLoc   AND
+  pre.BldgHVAC  = Permutations.BldgHVAC  AND
+  pre.Story     = Permutations.Story      AND
+  pre.VarName   = meas.VarName
+-- standard annual results
+LEFT JOIN simdata_story AS std ON
+  std.TechID    = Permutations.StdTechID AND
+  std.BldgType  = Permutations.BldgType  AND
+  std.BldgVint  = Permutations.BldgVint  AND
+  std.BldgLoc   = Permutations.BldgLoc   AND
+  std.BldgHVAC  = Permutations.BldgHVAC  AND
+  std.Story     = Permutations.Story      AND
+  std.VarName   = meas.VarName
 
 GROUP BY
   Permutations.OfferingID,
@@ -105,11 +162,13 @@ GROUP BY
   Permutations.BldgLoc,
   Permutations.BldgType,
   Permutations.BldgVint,
-  Permutations.BldgHVAC
+  Permutations.BldgHVAC,
+  meas.VarName
  
 ORDER BY 
   Permutations.OfferingID,
   Permutations.BldgLoc,
   Permutations.BldgType,
   Permutations.BldgHVAC,
-  Permutations.BldgVint;
+  Permutations.BldgVint,
+  meas.VarName;

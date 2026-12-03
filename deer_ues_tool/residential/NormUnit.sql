@@ -3,33 +3,31 @@ DROP TABLE IF EXISTS normunits_simdata;
 CREATE TABLE normunits_simdata AS
 
 SELECT
-  simdata.MeasureName,
-  simdata.MeasureType,
-  simdata.BldgLoc,
-  simdata.BldgType,
-  simdata.Story,
-  simdata.BldgHVAC,
-  simdata.BldgVint,
-  simdata.TechGroup,
-  simdata.TechType,
-  simdata.TechID,
-  simdata.NormUnit,
+  metadata.simID,
+  inputs.MeasureName,
+  inputs.MeasureType,
+  metadata.BldgLoc,
+  metadata.BldgType,
+  metadata.Story,
+  metadata.BldgHVAC,
+  metadata.BldgVint,
+  metadata.TechGroup,
+  metadata.TechType,
+  metadata.TechID,
+  inputs.NormUnit,
   CASE 
-    WHEN simdata.NormUnit = 'Cap-Tons' THEN normunit.Value * 0.0002843451
-	WHEN simdata.NormUnit = 'Area/Conditioned Total' THEN normunit.Value * 10.7639
+    WHEN inputs.NormUnit = 'Cap-Tons' THEN normunit.Value * 0.0002843451
+	  WHEN inputs.NormUnit = 'Area/Conditioned Total' THEN normunit.Value * 10.7639
 	END AS "NumUnits",
-  simdata."Value Name",
-  simdata.Value
+  annual.VarName,
+  annual.Value
+FROM source.sim_metadata AS metadata
 
-FROM simdata
+CROSS JOIN Inputs AS inputs
 
-LEFT JOIN simdata normunit on 
-  normunit."TechID"     = simdata."TechID"     AND
-  normunit."BldgType"   = simdata."BldgType"   AND
-  normunit."BldgVint"   = simdata."BldgVint"   AND
-  normunit."BldgLoc"    = simdata."BldgLoc"    AND
-  normunit."BldgHVAC"   = simdata."BldgHVAC"   AND
-  normunit."Value Name" = simdata."Measuretype"
+LEFT JOIN source.sim_data AS normunit
+  ON normunit.simID = metadata.simID
+  AND normunit.VarName = inputs.MeasureType
 
-
-
+INNER JOIN source.sim_data AS annual
+  ON annual.simID = metadata.simID;

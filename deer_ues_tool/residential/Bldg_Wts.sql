@@ -15,21 +15,17 @@ SELECT
   sum_bldg AS "wt_bldg",
   UES.NormUnit,
   UES.NumUnits     * sum_bldg AS "NumUnits",
+  UES.VarName,
   UES.PreUECkW     * sum_bldg AS "PreUECkW",
-  UES.PreUECkWh    * sum_bldg AS "PreUECkWh",
-  UES.PreUECtherm  * sum_bldg AS "PreUECtherm",
+  UES.PreUEC    * sum_bldg AS "PreUEC",
   UES.StdUECkW     * sum_bldg AS "StdUECkW",
-  UES.StdUECkWh    * sum_bldg AS "StdUECkWh",
-  UES.StdUECtherm  * sum_bldg AS "StdUECtherm",
+  UES.StdUEC    * sum_bldg AS "StdUEC",
   UES.MeasUECkW    * sum_bldg AS "MeasUECkW",
-  UES.MeasUECkWh   * sum_bldg AS "MeasUECkWh",
-  UES.MeasUECtherm * sum_bldg AS "MeasUECtherm",
+  UES.MeasUEC   * sum_bldg AS "MeasUEC",
   UES.UESkW_1      * sum_bldg AS "UESkW_1",
-  UES.UESkWh_1     * sum_bldg AS "UESkWh_1",
-  UES.UEStherm_1   * sum_bldg AS "UEStherm_1",
+  UES.UES_1     * sum_bldg AS "UES_1",
   UES.UESkW_2      * sum_bldg AS "UESkW_2",
-  UES.UESkWh_2     * sum_bldg AS "UESkWh_2",
-  UES.UEStherm_2   * sum_bldg AS "UEStherm_2"
+  UES.UES_2     * sum_bldg AS "UES_2"
 
 FROM UES
 
