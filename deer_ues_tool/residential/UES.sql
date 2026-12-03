@@ -14,20 +14,16 @@ SELECT
   UEC.MeasTechID,
   UEC.NormUnit,
   UEC.NumUnits,
+  UEC.VarName,
   UEC.PreUECkW,
-  UEC.PreUECkWh,
-  UEC.PreUECtherm,
+  UEC.PreUEC,
   UEC.StdUECkW,
-  UEC.StdUECkWh,
-  UEC.StdUECtherm,
+  UEC.StdUEC,
   UEC.MeasUECkW,
-  UEC.MeasUECkWh,
-  UEC.MeasUECtherm,
+  UEC.MeasUEC,
   UEC.PreUECkW    - UEC.MeasUECkW    AS "UESkW_1",
-  UEC.PreUECkWh   - UEC.MeasUECkWh   AS "UESkWh_1",
-  UEC.PreUECtherm - UEC.MeasUECtherm AS "UEStherm_1",
+  UEC.PreUEC   - UEC.MeasUEC   AS "UES_1",
   UEC.StdUECkW    - UEC.MeasUECkW    AS "UESkW_2",
-  UEC.StdUECkWh   - UEC.MeasUECkWh   AS "UESkWh_2",
-  UEC.StdUECtherm - UEC.MeasUECtherm AS "UEStherm_2"
+  UEC.StdUEC   - UEC.MeasUEC   AS "UES_2"
 
 FROM UEC;

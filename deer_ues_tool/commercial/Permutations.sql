@@ -5,21 +5,19 @@ CREATE TABLE Permutations AS
 SELECT DISTINCT
   MeasDef.OfferingID,
   MeasDef.MAT,
-  simdata.BldgLoc,
-  simdata.BldgType,
-  simdata.BldgVint,
-  simdata.BldgHVAC,
+  metadata.BldgLoc,
+  metadata.BldgType,
+  metdata.BldgVint,
+  metdata.BldgHVAC,
   MeasDef.PreTechID,
   MeasDef.StdTechID,
   MeasDef.MeasTechID
 
 FROM MeasDef
 
-JOIN simdata ON 
-  simdata.BldgHVAC = MeasDef.BldgHVAC AND 
-  simdata.BldgVint = MeasDef.BldgVint;
-
-
+INNER JOIN source.sim_metadata AS metadata
+    ON metadata.BldgHVAC = MeasDef.BldgHVAC
+   AND metadata.BldgVint = MeasDef.BldgVint;
 
 
 
