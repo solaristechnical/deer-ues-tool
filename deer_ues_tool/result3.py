@@ -12,7 +12,7 @@ Features:
 Usage:
     Prerequisite: running models, select a query file, path to DEER peak period definitions
     $terminal1> cd C:/DEER-Prototypes-EnergyPlus/
-    $terminal1> python "scripts/result2.py" "commercial measures/SWXX000-00 Measure Name" --queryfile "querylibrary/query_default.txt"
+    $terminal1> python "scripts/result3.py" "commercial measures/SWXX000-00 Measure Name" --queryfile "querylibrary/query_default.txt"
 
 Changelog
     * 2024-05-01 Adapted result.py for DEER Peak period calculation
@@ -24,9 +24,12 @@ Changelog
     * 2026-04-19 Set DEER Peak default to CZ2025
     * 2026-07-21 Fixed peak demand extraction issue which returned None whenever
                  extra rows present in hourly data (design days and warmup).
+    * 2026-XX-XX Revised structure to create long sql tables.
+    * 2026-12-16 Added uniqueness enforcement.
 
 @Author: Nicholas Fette <nfette@solaris-technical.com>
 @Author: Safia Sheerin
+@Author: Yasemin Agi <yagi@solaris-technical.com>
 @Date: 2024-05-01
 
 """
@@ -79,7 +82,7 @@ _LOG_QUEUE = None
 _LOG_LISTENER = None
 _LOG_FILE_HANDLER = None
 
-def configure_logging(logfile: Path = Path('result2.log')):
+def configure_logging(logfile: Path = Path('result3.log')):
     """Configure file-based logging for the CLI script and worker processes."""
     global _LOG_QUEUE, _LOG_LISTENER, _LOG_FILE_HANDLER
 
@@ -1012,6 +1015,9 @@ def gather_sim_data_to_sqlite_long(
     """Write sim_metadata, sim_data, sim_deerpeak, and sim_hourly to one SQLite database."""
 
     conn_out = connect(sqlfile_out)
+    
+    # Load table definitions from SQL file.
+    schema_file = Path(__file__).resolve().parent / "create_tables.sql"
 
     coil_list = None
     if include_cooling_coils:
@@ -1023,19 +1029,12 @@ def gather_sim_data_to_sqlite_long(
             conn_out.execute('DROP TABLE IF EXISTS "sim_data";')
             conn_out.execute('DROP TABLE IF EXISTS "sim_deerpeak";')
             conn_out.execute('DROP TABLE IF EXISTS "sim_hourly";')
-            if include_cooling_coils:
-                conn_out.execute('DROP TABLE IF EXISTS "result_sizing_agg";')
-                conn_out.execute(
-                    """
-                    CREATE TABLE result_sizing_agg (
-                    simID TEXT,
-                    ResultName TEXT,
-                    Units TEXT,
-                    Value REAL
-                    )
-                    """
-                )
+            conn_out.execute('DROP TABLE IF EXISTS "result_sizing_agg";')
 
+        conn_out.executescript(
+            schema_file.read_text(encoding="utf-8")
+        )
+        
         gather = gather_sim_data_long(study, queryfile, parallel)
 
         for sqlfile, bldgloc, metadata, sim_data in gather:
@@ -1116,37 +1115,6 @@ def gather_sim_data_to_sqlite_long(
                         if_exists='append'
                     )
 
-        # Add indexes after data are loaded.
-        with conn_out:
-            conn_out.execute(
-                'CREATE INDEX IF NOT EXISTS idx_sim_metadata_simID '
-                'ON sim_metadata(simID);'
-            )
-            conn_out.execute(
-                'CREATE INDEX IF NOT EXISTS idx_sim_data_lookup '
-                'ON sim_data(simID, VarName);'
-            )
-            conn_out.execute(
-                'CREATE INDEX IF NOT EXISTS idx_sim_deerpeak_simID '
-                'ON sim_deerpeak(simID);'
-            )
-            conn_out.execute(
-                'CREATE INDEX IF NOT EXISTS idx_sim_deerpeak_lookup '
-                'ON sim_deerpeak(simID, VarName, Version);'
-            )
-            conn_out.execute(
-                'CREATE INDEX IF NOT EXISTS idx_sim_hourly_simID '
-                'ON sim_hourly(simID);'
-            )
-            if include_cooling_coils:
-                conn_out.execute(
-                    'CREATE INDEX IF NOT EXISTS idx_result_sizing_agg_simID '
-                    'ON result_sizing_agg(simID);'
-                    )
-                conn_out.execute(
-                    'CREATE INDEX IF NOT EXISTS idx_result_sizing_agg_lookup '
-                    'ON result_sizing_agg(simID, ResultName);'
-                    )       
     finally:
         conn_out.close()
 
@@ -1165,7 +1133,7 @@ def build_cli_parser(parser: argparse.ArgumentParser,
     #                    help=r'Output file, e.g. simdata.sqlite',
     #                    **outputfile_kwargs)
     parser.add_argument('-P', '--parallel', action='store_false', help='Disable parallel mode.')
-    parser.add_argument('--logfile', type=Path, default='result2.log',
+    parser.add_argument('--logfile', type=Path, default='result3.log',
                         help='Log file for script diagnostics.')
     parser.add_argument('-c','--coil', action='store_true', help='Generate cooling coil sizing table (result_sizing_agg)')
 
@@ -1202,7 +1170,7 @@ def gooey_main():
 
 def test():
     """Starts the script with hard-coded options."""
-    configure_logging(Path('result2.log'))
+    configure_logging(Path('result3.log'))
     #study = Path(r'C:\DEER2026\SWHC012-nick\commercial measures\SWHC012-04 Occupancy Sensor')
     study = Path(r'C:\DEER2026\nf_com_testing_dhw\commercial measures\SWXX000-00 Measure Name')
     queryfile = Path(r'..\querylibrary\query_default.txt')
