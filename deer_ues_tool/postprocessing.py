@@ -22,8 +22,9 @@ import pandas as pd
 import sqlite3
 import io
 
-import argparse
+import json
 from pathlib import Path
+
 
 try:
     from importlib.resources import files
@@ -210,3 +211,22 @@ def postprocessing(
     # Commit changes and close the connection 
     connection.commit()
     connection.close()
+
+def main():
+    config_file = Path(__file__).resolve().parent / "config.json"
+
+    with config_file.open("r", encoding="utf-8") as f:
+        config = json.load(f)
+
+    postprocessing(
+        Measure_name=config["Measure_name"],
+        Measure_type=config["Measure_type"],
+        Sector=config["Sector"],
+        Norm_unit=config["Norm_unit"],
+        Simdata_file=config["Simdata_file"],
+        MeasDef_file=config["MeasDef_file"],
+        BT_option=config["BT_option"]
+    )
+
+    if __name__ == "__main__":
+        main()

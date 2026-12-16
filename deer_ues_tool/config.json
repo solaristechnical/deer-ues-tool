@@ -1,0 +1,9 @@
+{
+    "Measure_name": "SWXX000",
+    "Measure_type": "Wall Insulation",
+    "Sector": "Residential",
+    "Norm_unit": "Area-ft2-BA",
+    "Simdata_file": "simdata.sqlite",
+    "MeasDef_file": "MeasDef.csv",
+    "BT_option": true
+}
