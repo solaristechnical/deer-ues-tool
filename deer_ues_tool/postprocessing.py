@@ -15,11 +15,15 @@ Revision Log:
 02-19-2026 - removed excess simdata files from being written and simplified normunits function
 02-25-2026 - added lookup table files and functions
 11-19-2026 - revised input from csv to long table
+12-16-2026 - added command line interface
 '''
 
 import pandas as pd
 import sqlite3
 import io
+
+import argparse
+from pathlib import Path
 
 try:
     from importlib.resources import files
