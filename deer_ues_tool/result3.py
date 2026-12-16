@@ -82,7 +82,7 @@ _LOG_QUEUE = None
 _LOG_LISTENER = None
 _LOG_FILE_HANDLER = None
 
-def configure_logging(logfile: Path = Path('result2.log')):
+def configure_logging(logfile: Path = Path('result3.log')):
     """Configure file-based logging for the CLI script and worker processes."""
     global _LOG_QUEUE, _LOG_LISTENER, _LOG_FILE_HANDLER
 
@@ -1168,7 +1168,7 @@ def build_cli_parser(parser: argparse.ArgumentParser,
     #                    help=r'Output file, e.g. simdata.sqlite',
     #                    **outputfile_kwargs)
     parser.add_argument('-P', '--parallel', action='store_false', help='Disable parallel mode.')
-    parser.add_argument('--logfile', type=Path, default='result2.log',
+    parser.add_argument('--logfile', type=Path, default='result3.log',
                         help='Log file for script diagnostics.')
     parser.add_argument('-c','--coil', action='store_true', help='Generate cooling coil sizing table (result_sizing_agg)')
 
@@ -1205,7 +1205,7 @@ def gooey_main():
 
 def test():
     """Starts the script with hard-coded options."""
-    configure_logging(Path('result2.log'))
+    configure_logging(Path('result3.log'))
     #study = Path(r'C:\DEER2026\SWHC012-nick\commercial measures\SWHC012-04 Occupancy Sensor')
     study = Path(r'C:\DEER2026\nf_com_testing_dhw\commercial measures\SWXX000-00 Measure Name')
     queryfile = Path(r'..\querylibrary\query_default.txt')
