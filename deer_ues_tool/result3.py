@@ -12,7 +12,7 @@ Features:
 Usage:
     Prerequisite: running models, select a query file, path to DEER peak period definitions
     $terminal1> cd C:/DEER-Prototypes-EnergyPlus/
-    $terminal1> python "scripts/result2.py" "commercial measures/SWXX000-00 Measure Name" --queryfile "querylibrary/query_default.txt"
+    $terminal1> python "scripts/result3.py" "commercial measures/SWXX000-00 Measure Name" --queryfile "querylibrary/query_default.txt"
 
 Changelog
     * 2024-05-01 Adapted result.py for DEER Peak period calculation
@@ -24,9 +24,12 @@ Changelog
     * 2026-04-19 Set DEER Peak default to CZ2025
     * 2026-07-21 Fixed peak demand extraction issue which returned None whenever
                  extra rows present in hourly data (design days and warmup).
+    * 2026-XX-XX Revised structure to create long sql tables.
+    * 2026-12-16 Added uniqueness enforcement.
 
 @Author: Nicholas Fette <nfette@solaris-technical.com>
 @Author: Safia Sheerin
+@Author: Yasemin Agi <yagi@solaris-technical.com>
 @Date: 2024-05-01
 
 """
