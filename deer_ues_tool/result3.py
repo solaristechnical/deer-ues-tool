@@ -1015,6 +1015,9 @@ def gather_sim_data_to_sqlite_long(
     """Write sim_metadata, sim_data, sim_deerpeak, and sim_hourly to one SQLite database."""
 
     conn_out = connect(sqlfile_out)
+    
+    # Load table definitions from SQL file.
+    schema_file = Path(__file__).resolve().parent / "create_tables.sql"
 
     coil_list = None
     if include_cooling_coils:
@@ -1026,19 +1029,12 @@ def gather_sim_data_to_sqlite_long(
             conn_out.execute('DROP TABLE IF EXISTS "sim_data";')
             conn_out.execute('DROP TABLE IF EXISTS "sim_deerpeak";')
             conn_out.execute('DROP TABLE IF EXISTS "sim_hourly";')
-            if include_cooling_coils:
-                conn_out.execute('DROP TABLE IF EXISTS "result_sizing_agg";')
-                conn_out.execute(
-                    """
-                    CREATE TABLE result_sizing_agg (
-                    simID TEXT,
-                    ResultName TEXT,
-                    Units TEXT,
-                    Value REAL
-                    )
-                    """
-                )
+            conn_out.execute('DROP TABLE IF EXISTS "result_sizing_agg";')
 
+        conn_out.executescript(
+            schema_file.read_text(encoding="utf-8")
+        )
+        
         gather = gather_sim_data_long(study, queryfile, parallel)
 
         for sqlfile, bldgloc, metadata, sim_data in gather:
@@ -1119,37 +1115,6 @@ def gather_sim_data_to_sqlite_long(
                         if_exists='append'
                     )
 
-        # Add indexes after data are loaded.
-        with conn_out:
-            conn_out.execute(
-                'CREATE INDEX IF NOT EXISTS idx_sim_metadata_simID '
-                'ON sim_metadata(simID);'
-            )
-            conn_out.execute(
-                'CREATE INDEX IF NOT EXISTS idx_sim_data_lookup '
-                'ON sim_data(simID, VarName);'
-            )
-            conn_out.execute(
-                'CREATE INDEX IF NOT EXISTS idx_sim_deerpeak_simID '
-                'ON sim_deerpeak(simID);'
-            )
-            conn_out.execute(
-                'CREATE INDEX IF NOT EXISTS idx_sim_deerpeak_lookup '
-                'ON sim_deerpeak(simID, VarName, Version);'
-            )
-            conn_out.execute(
-                'CREATE INDEX IF NOT EXISTS idx_sim_hourly_simID '
-                'ON sim_hourly(simID);'
-            )
-            if include_cooling_coils:
-                conn_out.execute(
-                    'CREATE INDEX IF NOT EXISTS idx_result_sizing_agg_simID '
-                    'ON result_sizing_agg(simID);'
-                    )
-                conn_out.execute(
-                    'CREATE INDEX IF NOT EXISTS idx_result_sizing_agg_lookup '
-                    'ON result_sizing_agg(simID, ResultName);'
-                    )       
     finally:
         conn_out.close()
 
