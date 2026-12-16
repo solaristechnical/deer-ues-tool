@@ -14,62 +14,108 @@ Revision Log:
 01-14-2026 - updated script with terminal user inputs for future UI development
 02-19-2026 - removed excess simdata files from being written and simplified normunits function
 02-25-2026 - added lookup table files and functions
+11-19-2026 - revised input from csv to long table
+12-16-2026 - added command line interface
 '''
 
 import pandas as pd
 import sqlite3
 import io
 
+import json
+from pathlib import Path
+
+
 try:
     from importlib.resources import files
 except ImportError:
     from importlib_resources import files
 
-def postprocessing(Measure_name, Measure_type, Sector, Norm_unit, Simdata_file, MeasDef_file, BT_option):
-    # Unit Conversions
-    J_to_kW = 1/3600000
-    m2_to_sqft = 10.7639 # used in SQL files
-    W_to_tons = 0.0002843451 # used in SQL files
-    kWh_to_therms = 0.0341295763495688
+def postprocessing(
+    Measure_name,
+    Measure_type,
+    Sector,
+    Norm_unit,
+    Simdata_file,
+    MeasDef_file,
+    BT_option
+):
 
-    # Edit simdata for measure specific calcs
-    df = pd.read_csv(Simdata_file)
-    # Convert electricity usage to kW
-    df['Demand kW'] = df['Electricity:Facility [J](Hourly)'] * J_to_kW
-    # Convert HVAC electricity usage to kWh
-    df['HVAC kWh'] = df['Electricity/Heating'] + df['Electricity/Cooling'] + df['Electricity/Fans']
-    # Convert HVAC gas usage to therms
-    df['HVAC therm'] = (df['Natural Gas/Heating'] + df['Natural Gas/Cooling'] + df['Natural Gas/Fans']) * kWh_to_therms
+    # ============================================================
+    # CONNECT TO POST-PROCESSING DATABASE
+    # ============================================================
 
-    # Assign user selected norm unit name
-    df['MeasureName'] = Measure_name
-    df['NormUnit'] = Norm_unit
-    df['MeasureType'] = Measure_type
-
-    # Convert revised simdata to long format
-    df_long = pd.melt(df, id_vars = ["MeasureName", "MeasureType", "BldgLoc", "BldgType", "Story", "BldgHVAC" ,
-                                        "BldgVint", "TechGroup", "TechType", "TechID","NormUnit"], var_name = "Value Name", value_name = "Value")
-
-    print("simdata processed")
-
-    # Connect to the database (or create it if it doesn't exist) 
+    # Connect to/create the database
     connection = sqlite3.connect('postprocessing.db')
 
-    # Create a cursor object 
+    # Create a cursor object
     cursor = connection.cursor()
 
-    # Read in lookup tables and simdata to database
-    df_long.to_sql('simdata', connection, if_exists="replace", index=False)
+    # Attach simdata.sqlite
+    cursor.execute(
+        "ATTACH DATABASE ? AS source",
+        (str(Simdata_file),)
+    )
 
+    # ============================================================
+    # READ INPUT AND LOOKUP TABLES
+    # ============================================================
+
+    # Measure-specific inputs
+    df_inputs = pd.DataFrame({
+        "MeasureName": [Measure_name],
+        "MeasureType": [Measure_type],
+        "NormUnit": [Norm_unit]
+    })
+    df_inputs.to_sql(
+        'Inputs',
+        connection,
+        if_exists="replace",
+        index=False
+    )
+
+    # Measure definitions
     df_measdef = pd.read_csv(MeasDef_file)
-    df_measdef.to_sql('MeasDef', connection, if_exists="replace",index=False)
+    df_measdef.to_sql(
+        'MeasDef',
+        connection,
+        if_exists="replace",
+        index=False
+    )
 
-    df_numstor = pd.read_csv(io.StringIO(files('deer_ues_tool.lookup').joinpath('NumStor.csv').read_text()))
-    df_numstor.to_sql('NumStor', connection, if_exists="replace",index=False)
+    # Number-of-stories lookup
+    df_numstor = pd.read_csv(
+        io.StringIO(
+            files('deer_ues_tool.lookup')
+            .joinpath('NumStor.csv')
+            .read_text()
+        )
+    )
+    df_numstor.to_sql(
+        'NumStor',
+        connection,
+        if_exists="replace",
+        index=False
+    )
 
-    df_normunits = pd.read_csv(io.StringIO(files('deer_ues_tool.lookup').joinpath('NormUnits.csv').read_text()))
-    df_normunits.to_sql('NormUnits', connection, if_exists="replace",index=False)
+    # Normalization-unit lookup
+    df_normunits = pd.read_csv(
+        io.StringIO(
+            files('deer_ues_tool.lookup')
+            .joinpath('NormUnits.csv')
+            .read_text()
+        )
+    )
+    df_normunits.to_sql(
+        'NormUnits',
+        connection,
+        if_exists="replace",
+        index=False
+    )
 
+    # ========================================================
+    # RESIDENTIAL
+    # ========================================================
     # Read the SQL script 
     if Sector == "Residential":
         df_res = pd.read_csv(io.StringIO(files('deer_ues_tool.lookup').joinpath('wts_res_bldg.csv').read_text()))
@@ -114,6 +160,9 @@ def postprocessing(Measure_name, Measure_type, Sector, Norm_unit, Simdata_file, 
         except sqlite3.Error as e: 
             print(f"An error occurred: {e}")
 
+    # ========================================================
+    # COMMERCIAL
+    # ========================================================
     elif Sector == "Commercial":
         df_com = pd.read_csv(io.StringIO(files('deer_ues_tool.lookup').joinpath('wts_com_bldg_2026.csv').read_text()))
         df_com.to_sql('wts_com_bldg_2026', connection, if_exists="replace")
@@ -152,7 +201,9 @@ def postprocessing(Measure_name, Measure_type, Sector, Norm_unit, Simdata_file, 
         except sqlite3.Error as e: 
             print(f"An error occurred: {e}")
 
-    # Output results as csv
+    # ========================================================
+    # OUTPUT RESULTS
+    # ========================================================
     df_output = pd.read_sql_query(f"SELECT * FROM {'UES'}", connection)
     df_output.to_csv(f'energysavings_{Measure_name}.csv', index=False)
     print(f"Savings calcs completed for {Measure_name}.")
@@ -160,3 +211,22 @@ def postprocessing(Measure_name, Measure_type, Sector, Norm_unit, Simdata_file, 
     # Commit changes and close the connection 
     connection.commit()
     connection.close()
+
+def main():
+    config_file = Path(__file__).resolve().parent / "config.json"
+
+    with config_file.open("r", encoding="utf-8") as f:
+        config = json.load(f)
+
+    postprocessing(
+        Measure_name=config["Measure_name"],
+        Measure_type=config["Measure_type"],
+        Sector=config["Sector"],
+        Norm_unit=config["Norm_unit"],
+        Simdata_file=config["Simdata_file"],
+        MeasDef_file=config["MeasDef_file"],
+        BT_option=config["BT_option"]
+    )
+
+    if __name__ == "__main__":
+        main()

@@ -14,21 +14,17 @@ SELECT
   MeasTechID,
   NormUnit,
   (SUM(NumUnits)     / SUM(wt_bldg)) AS "NumUnits",
+  VarName,
   (SUM(PreUECkW)     / SUM(wt_bldg)) AS "PreUECkW",
-  (SUM(PreUECkWh)    / SUM(wt_bldg)) AS "PreUECkWh",
-  (SUM(PreUECtherm)  / SUM(wt_bldg)) AS "PreUECtherm",
+  (SUM(PreUEC)    / SUM(wt_bldg)) AS "PreUEC",
   (SUM(StdUECkW)     / SUM(wt_bldg)) AS "StdUECkW",
-  (SUM(StdUECkWh)    / SUM(wt_bldg)) AS "StdUECkWh",
-  (SUM(StdUECtherm)  / SUM(wt_bldg)) AS "StdUECtherm",
+  (SUM(StdUEC)    / SUM(wt_bldg)) AS "StdUEC",
   (SUM(MeasUECkW)    / SUM(wt_bldg)) AS "MeasUECkW",
-  (SUM(MeasUECkWh)   / SUM(wt_bldg)) AS "MeasUECkWh",
-  (SUM(MeasUECtherm) / SUM(wt_bldg)) AS "MeasUECtherm",
+  (SUM(MeasUEC)   / SUM(wt_bldg)) AS "MeasUEC",
   (SUM(UESkW_1)      / SUM(wt_bldg)) AS "UESkW_1",
-  (SUM(UESkWh_1)     / SUM(wt_bldg)) AS "UESkWh_1",
-  (SUM(UEStherm_1)   / SUM(wt_bldg)) AS "UEStherm_1",
+  (SUM(UES_1)     / SUM(wt_bldg)) AS "UES_1",
   (SUM(UESkW_2)      / SUM(wt_bldg)) AS "UESkW_2",
-  (SUM(UESkWh_2)     / SUM(wt_bldg)) AS "UESkWh_2",
-  (SUM(UEStherm_2)   / SUM(wt_bldg)) AS "UEStherm_2"
+  (SUM(UES_2)     / SUM(wt_bldg)) AS "UES_2"
 
 FROM UES_Wts
 
@@ -38,6 +34,7 @@ GROUP BY
   BldgLoc,
   BldgHVAC,
   NormUnit
+  VarName
 
 ORDER BY 
   OfferingID,
